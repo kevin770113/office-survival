@@ -42,21 +42,24 @@ export function createNewRun() {
     eatDirtCount: 0,
     consecutiveNoCareDays: 0,
     resignGambleWon: false,
+    ghostBlameUsedCount: 0, // Max 2 uses per run
     nextDisasterDay: 2,
     dailyEnv: null,
     dailyBoughtItems: [],
     dailyMilkTeaTriggered: false,
     dailySpentCare: false,
+    dailyStoleTp: false, // Max 1 use per day
     dailyToiletPaperSaved: 0,
     dailySalaryPenalty: 0,
     dailyWorkBonus: 0,
     dailyFreeShield: false,
     currentEvent: null,
     currentSlackOptions: [],
+    ghostBlameAvailableThisSlot: false,
     pendingGearOffer: null,
     activeDisasterPopup: null,
     activeCareerGamble: null,
-    lastResult: null, // Structured Slot Result Card shown after EVERY slot (including 17:55!)
+    lastResult: null,
     lastSlotLog: '',
     daySummary: null,
     ending: null,
@@ -117,6 +120,10 @@ export function canTriggerResignGamble(run) {
   return run.stress >= 80 && !run.resignGambleWon;
 }
 
+export function getGhostBlameSuccessChance(run) {
+  return run.ghostBlameUsedCount === 0 ? 0.80 : 0.50;
+}
+
 export function resolveStressEndingId(run) {
   if (run.eatDirtCount >= 2 && run.cash <= 0) return 'park_cardboard';
   if (run.consecutiveNoCareDays >= 2) return 'er_vip';
@@ -158,6 +165,7 @@ export function startMorningShop(run, rng = Math.random) {
   run.dailyBoughtItems = [];
   run.dailyMilkTeaTriggered = false;
   run.dailySpentCare = false;
+  run.dailyStoleTp = false;
   run.dailyToiletPaperSaved = 0;
   run.dailySalaryPenalty = 0;
   run.dailyWorkBonus = 0;
@@ -182,7 +190,7 @@ export function buyMorningItem(run, itemId) {
   let fxText = `${item.emoji} ${item.shortBuff}已啟動！`;
   if (itemId === 'iced_americano') {
     run.stress = clamp(run.stress - 15, 0, 100);
-    fxText = '☕ 冰美式灌下去！壓力 -15%＋早會抗壓启动';
+    fxText = '☕ 冰美式灌下去！壓力 -15%＋早會抗壓啟動';
   } else if (itemId === 'breakfast_milk_tea') {
     run.stress = clamp(run.stress - 8, 0, 100);
     fxText = '🧋 大冰奶下肚！壓力 -8%（上午腸胃蓄力中…）';
@@ -205,6 +213,10 @@ function rollSlotContent(run, rng = Math.random) {
   const first = allSlack.splice(firstIdx, 1)[0];
   const second = pick(allSlack, rng);
   run.currentSlackOptions = [first, second];
+
+  // Ghost account blame: only 35% chance per slot when companyHealth <= 60 and < 2 uses this run
+  run.ghostBlameAvailableThisSlot =
+    run.companyHealth <= 60 && run.ghostBlameUsedCount < 2 && rng() < 0.35;
 }
 
 export function beginWorkday(run, rng = Math.random) {
@@ -218,12 +230,9 @@ export function beginWorkday(run, rng = Math.random) {
     run.companyHealth = clamp(run.companyHealth - dis.healthDamage, 0, 100);
     run.nextDisasterDay = run.day + (rng() < 0.5 ? 2 : 3);
     run.activeDisasterPopup = dis;
-    if (run.companyHealth <= 0) {
-      finalizeGameOver(run, 'last_watchman', rng);
-      return { triggeredDisaster: dis, companyCollapsed: true };
-    }
+    // ALWAYS show DISASTER_NEWS first even if companyHealth dropped to 0!
     run.phase = PHASES.DISASTER_NEWS;
-    return { triggeredDisaster: dis, companyCollapsed: false };
+    return { triggeredDisaster: dis, companyCollapsed: run.companyHealth <= 0 };
   }
 
   rollSlotContent(run, rng);
@@ -303,11 +312,11 @@ export function usePaidRelief(run, kind, rng = Math.random) {
     let extra = '';
     if (rng() < 0.35) {
       run.dailyFreeShield = true;
-      extra = '（分同事一口，獲得今日擋鍋護盾！）';
+      extra = '（分同事一口，獲得 🛡️ 同事擋鍋護盾！）';
     }
     const msg = `🧋 雞排＋珍奶下肚！壓力 -25%${extra}`;
     run.lastSlotLog = msg;
-    return { ok: true, msg, fxText: '🧋 壓力 -25%' };
+    return { ok: true, msg, fxText: extra ? '🧋 壓力 -25% ＋ 🛡️ 護盾！' : '🧋 壓力 -25%' };
   }
   if (kind === 'impulse_shop') {
     if (run.cash < 350) return { ok: false, reason: '現金不足 $350' };
@@ -322,20 +331,53 @@ export function usePaidRelief(run, kind, rng = Math.random) {
   return { ok: false, reason: '未知動作' };
 }
 
+/**
+ * Resignation Letter Gamble ALWAYS displays a dedicated SLOT_RESULT card first (win or lose)
+ */
 export function executeResignGamble(run, rng = Math.random) {
   if (!canTriggerResignGamble(run)) {
     return { ok: false, reason: '目前無法使用離職信反殺' };
   }
+  const slot = TIME_SLOTS[run.slotIndex];
   const chance = getResignGambleChance(run);
-  if (rng() < chance) {
+  const won = rng() < chance;
+
+  if (won) {
     run.resignGambleWon = true;
     run.dailySalaryBonus += 150;
     run.stress = clamp(run.stress - 35, 0, 100);
-    run.lastSlotLog = '🔥 離職信反殺成功！老闆嚇到連忙加薪（日薪永久 +$150，壓力 -35%）！';
+    run.lastResult = {
+      resultKind: 'resign_win',
+      slotTime: slot.time,
+      slotLabel: '離職信反殺賭局',
+      icon: '🔥',
+      headline: '離職信逼宮大成功！',
+      tone: 'good',
+      narrative: '老闆看到離職信瞬間臉綠，連忙拉住你說「大家有話好說，先幫你加薪！」（每局僅能成功一次，之後老闆會看穿你的演技）',
+      deltas: [
+        { text: '日薪永久 +$150', kind: 'good' },
+        { text: '壓力 -35%', kind: 'good' },
+      ],
+      triggeredBuffs: [`🎲 以 ${Math.round(chance * 100)}% 勝率賭贏老闆！`],
+      nextLabel: `💼 繼續處理 ${slot.time} ${slot.label}`,
+    };
+    run.phase = PHASES.SLOT_RESULT;
     return { ok: true, won: true, chance };
   }
-  run.lastSlotLog = '💥 離職信賭輸！老闆笑著說「剛好省我資遣費」…';
-  finalizeGameOver(run, 'legal_table_flip', rng);
+
+  run.lastResult = {
+    resultKind: 'resign_lose',
+    slotTime: slot.time,
+    slotLabel: '離職信反殺賭局',
+    icon: '💥',
+    headline: '賭輸了！老闆笑著秒簽離職單',
+    tone: 'bad',
+    narrative: '老闆露出一絲欣慰的微笑：「太好了，現在簽一簽剛好省我一筆資遣費，慢走不送喔！」',
+    deltas: [{ text: '當場離職結算', kind: 'bad' }],
+    triggeredBuffs: [],
+    nextLabel: '💥 查看《合法掀桌大將軍》結局鑑定書',
+  };
+  run.phase = PHASES.SLOT_RESULT;
   return { ok: true, won: false, chance };
 }
 
@@ -355,10 +397,6 @@ export function dismissPendingGear(run) {
   run.pendingGearOffer = null;
 }
 
-/**
- * Resolve player choice for current work slot and pause on PHASES.SLOT_RESULT
- * so EVERY slot outcome (including 17:55!) and triggered Buffs are clearly displayed!
- */
 export function resolveSlotAction(run, actionId, rng = Math.random) {
   const slot = TIME_SLOTS[run.slotIndex];
   const ev = run.currentEvent;
@@ -366,12 +404,11 @@ export function resolveSlotAction(run, actionId, rng = Math.random) {
 
   let icon = '💼';
   let headline = '行動完成';
-  let tone = 'neutral'; // good | bad | neutral
+  let tone = 'neutral';
   let narrative = '';
   const deltas = [];
   const triggeredBuffs = [];
 
-  // Breakfast milk tea gut event at 11:30
   if (
     run.slotIndex === 1 &&
     run.dailyBoughtItems.includes('breakfast_milk_tea') &&
@@ -432,7 +469,7 @@ export function resolveSlotAction(run, actionId, rng = Math.random) {
           headline = '隔壁同事神救援！';
           tone = 'good';
           narrative = '你眼神死敷衍差點被主管抓包，吃過你雞排的同事立刻幫你打圓場！';
-          triggeredBuffs.push('🧋 下午茶人脈護盾發威：免扣績效！');
+          triggeredBuffs.push('🛡️ 同事擋鍋護盾發威：免扣績效！');
         } else {
           run.dailySalaryPenalty += 100;
           icon = '😑';
@@ -598,11 +635,12 @@ export function resolveSlotAction(run, actionId, rng = Math.random) {
     }
 
     case 'cond_steal_tp': {
+      run.dailyStoleTp = true;
       run.stats.stolenTpCount += 1;
       run.dailyToiletPaperSaved += 80;
       run.stress = clamp(run.stress - 5, 0, 100);
       icon = '🧻';
-      headline = '儲藏室戰利品入手！';
+      headline = '儲藏室戰利品入手！（今日限 1 次）';
       tone = 'good';
       narrative = '趁沒人注意把兩捲公司衛生紙塞進背包，今晚生活費直接省下 $80！';
       deltas.push({ text: '今晚生活費 -$80', kind: 'good' });
@@ -611,12 +649,28 @@ export function resolveSlotAction(run, actionId, rng = Math.random) {
     }
 
     case 'cond_ghost_blame': {
-      run.stress = clamp(run.stress - 14, 0, 100);
-      icon = '👻';
-      headline = '成功甩鍋給幽靈前輩！';
-      tone = 'good';
-      narrative = '把這張急件指派給「已離職半年的前輩帳號」，在系統修好前沒人會找你麻煩。';
-      deltas.push({ text: '壓力 -14%', kind: 'good' });
+      const successChance = getGhostBlameSuccessChance(run);
+      run.ghostBlameUsedCount += 1;
+      run.ghostBlameAvailableThisSlot = false;
+      if (rng() < successChance) {
+        run.stress = clamp(run.stress - 14, 0, 100);
+        icon = '👻';
+        headline = '成功甩鍋給幽靈前輩！';
+        tone = 'good';
+        narrative = run.ghostBlameUsedCount >= 2
+          ? '驚險甩鍋成功！不過 IT 部門剛發公告把離職前輩的幽靈帳號刪除了（本局次數已用盡）。'
+          : '把這張急件指派給「已離職半年的前輩帳號」，在系統修好前沒人會找你麻煩（下次 IT 會起疑，勝率降為 50%）。';
+        deltas.push({ text: '壓力 -14%', kind: 'good' });
+      } else {
+        run.dailySalaryPenalty += 300;
+        run.stress = clamp(run.stress + 20, 0, 100);
+        icon = '🚨';
+        headline = 'IT 查帳抓包！甩鍋幽靈帳號失敗！';
+        tone = 'bad';
+        narrative = 'IT 稽核紀錄當場抓出是你把急件轉給離職半年的前輩，主管氣炸重扣薪水！';
+        deltas.push({ text: '扣薪 -$300', kind: 'bad' });
+        deltas.push({ text: '壓力 +20%', kind: 'bad' });
+      }
       break;
     }
 
@@ -624,7 +678,6 @@ export function resolveSlotAction(run, actionId, rng = Math.random) {
       break;
   }
 
-  // Determine next button label
   let nextLabel = '';
   if (run.stress >= 100) {
     run.stress = 100;
@@ -639,6 +692,7 @@ export function resolveSlotAction(run, actionId, rng = Math.random) {
   }
 
   run.lastResult = {
+    resultKind: 'work_slot',
     slotTime: slot.time,
     slotLabel: slot.label,
     icon,
@@ -655,7 +709,31 @@ export function resolveSlotAction(run, actionId, rng = Math.random) {
 }
 
 export function continueAfterSlotResult(run, rng = Math.random) {
+  const kind = run.lastResult?.resultKind || 'work_slot';
   run.lastResult = null;
+
+  if (kind === 'resign_win') {
+    run.phase = PHASES.WORK_SLOT;
+    return { ended: false };
+  }
+  if (kind === 'resign_lose') {
+    finalizeGameOver(run, 'legal_table_flip', rng);
+    return { ended: true };
+  }
+  if (kind === 'career_gamble') {
+    if (run.companyHealth <= 0) {
+      finalizeGameOver(run, 'last_watchman', rng);
+      return { ended: true };
+    }
+    if (run.stress >= 100) {
+      finalizeGameOver(run, resolveStressEndingId(run), rng);
+      return { ended: true };
+    }
+    settleDay(run, rng);
+    return { ended: false };
+  }
+
+  // Standard work_slot progression
   if (run.stress >= 100) {
     run.stress = 100;
     finalizeGameOver(run, resolveStressEndingId(run), rng);
@@ -678,59 +756,112 @@ export function continueAfterSlotResult(run, rng = Math.random) {
   }
 
   settleDay(run, rng);
-  return { ended: run.phase === PHASES.GAME_OVER };
+  return { ended: false };
 }
 
+/**
+ * Career Gamble ALWAYS pauses on SLOT_RESULT so the player clearly sees what happened!
+ */
 export function resolveCareerGamble(run, choice, rng = Math.random) {
   const gamble = run.activeCareerGamble;
   if (!gamble) return;
   run.activeCareerGamble = null;
 
+  let icon = '🎰';
+  let headline = '';
+  let tone = 'neutral';
+  let narrative = '';
+  const deltas = [];
+
   if (gamble.type === 'headhunter') {
     if (choice === 'accept') {
       if (rng() < 0.55) {
-        if (run.disasters.length > 0) run.disasters.pop();
+        const washed = run.disasters.length > 0;
+        if (washed) run.disasters.pop();
         run.companyHealth = clamp(run.companyHealth + 25, 0, 100);
         run.dailySalaryBonus += 100;
         run.stress = clamp(run.stress - 20, 0, 100);
-        run.lastSlotLog = '🎯 跳槽成功！洗掉 1 項爛公司災難，日薪 +$100，公司健康度 +25！';
+        icon = '🎯';
+        headline = '跳槽成功！完美洗白！';
+        tone = 'good';
+        narrative = washed
+          ? '新公司條件好多了！成功洗掉 1 項爛公司災難，薪水還漲了！'
+          : '新公司風氣清新，不只加薪還讓你的身心靈瞬間回血！';
+        deltas.push({ text: '日薪永久 +$100', kind: 'good' });
+        deltas.push({ text: '公司健康 +25%', kind: 'good' });
+        deltas.push({ text: '壓力 -20%', kind: 'good' });
+        if (washed) deltas.push({ text: '洗掉 1 項災難', kind: 'good' });
       } else {
         run.companyHealth = clamp(run.companyHealth - 15, 0, 100);
         run.stress = clamp(run.stress + 15, 0, 100);
-        run.lastSlotLog = '🕳️ 跳進更坑的新創火坑！公司健康度 -15，壓力 +15%！';
+        icon = '🕳️';
+        headline = '完蛋！跳進更坑的新創火坑！';
+        tone = 'bad';
+        narrative = '報到第一天就發現老闆也在畫空氣大餅，比上一間還慘！';
+        deltas.push({ text: '公司健康 -15%', kind: 'bad' });
+        deltas.push({ text: '壓力 +15%', kind: 'bad' });
       }
     } else {
       run.stress = clamp(run.stress - 5, 0, 100);
-      run.lastSlotLog = '🛡️ 婉拒獵頭繼續苟活，壓力 -5%。';
+      icon = '🛡️';
+      headline = '婉拒獵頭，繼續苟活';
+      tone = 'neutral';
+      narrative = '換環境太累了，至少這間公司的廁所隔間你已經很熟了。';
+      deltas.push({ text: '壓力 -5%', kind: 'good' });
     }
   } else {
     if (choice === 'accept') {
       if (rng() < 0.55) {
         run.cash += 600;
         run.stress = clamp(run.stress - 15, 0, 100);
-        run.lastSlotLog = '🎁 尾牙盲盒抽中現金大紅包 +$600，壓力 -15%！';
+        icon = '🎁';
+        headline = '尾牙盲盒大獎！抽中現金紅包！';
+        tone = 'good';
+        narrative = '在全場羨慕嫉妒恨的眼神中，你抽中了實打實的 $600 現金紅包！';
+        deltas.push({ text: '現金 +$600', kind: 'good' });
+        deltas.push({ text: '壓力 -15%', kind: 'good' });
       } else {
         run.vouchersCount += 3;
         run.stress = clamp(run.stress + 10, 0, 100);
-        run.lastSlotLog = '🎁 抽中「老闆簽名勵志書＋3 張無用折價券」，壓力 +10%！';
+        icon = '📚';
+        headline = '尾牙盲盒慘案：老闆親簽勵志書！';
+        tone = 'bad';
+        narrative = '拆開包裝裡面是老闆自費出版的成功學精裝書，附贈 3 張沒人要用的折價券。';
+        deltas.push({ text: '無用折價券 +3', kind: 'neutral' });
+        deltas.push({ text: '壓力 +10%', kind: 'bad' });
       }
     } else {
       run.cash += 150;
-      run.lastSlotLog = '💵 穩健領取參加獎現金 +$150。';
+      icon = '💵';
+      headline = '穩健領取尾牙參加獎';
+      tone = 'good';
+      narrative = '不跟老闆拼運氣，乖乖把 $150 參加獎放進口袋最實在。';
+      deltas.push({ text: '現金 +$150', kind: 'good' });
     }
   }
 
-  if (run.companyHealth <= 0) {
-    finalizeGameOver(run, 'last_watchman', rng);
-    return;
-  }
-  if (run.stress >= 100) {
-    finalizeGameOver(run, resolveStressEndingId(run), rng);
-    return;
-  }
-  settleDay(run, rng);
+  let nextLabel = '🌆 查看 18:00 下班日結算';
+  if (run.companyHealth <= 0) nextLabel = '💀 公司財務歸零！查看倒閉結局';
+  else if (run.stress >= 100) nextLabel = '💀 壓力爆表！查看你的社畜結局';
+
+  run.lastResult = {
+    resultKind: 'career_gamble',
+    slotTime: '18:00',
+    slotLabel: `Day ${run.day} 職涯大賭局結果`,
+    icon,
+    headline,
+    tone,
+    narrative,
+    deltas,
+    triggeredBuffs: [],
+    nextLabel,
+  };
+  run.phase = PHASES.SLOT_RESULT;
 }
 
+/**
+ * 18:00 Daily Settlement ALWAYS renders DAY_SUMMARY first (never skips eat-dirt receipt!)
+ */
 export function settleDay(run, rng = Math.random) {
   if (!run.dailySpentCare) {
     run.consecutiveNoCareDays += 1;
@@ -784,6 +915,16 @@ export function settleDay(run, rng = Math.random) {
     eatDirtMeme = pick(EAT_DIRT_MEMES, rng);
   }
 
+  // Determine if a forced ending is queued AFTER the player reads today's 18:00 summary
+  let pendingEndingId = null;
+  if (run.companyHealth <= 0) {
+    pendingEndingId = 'last_watchman';
+  } else if (run.stress >= 100) {
+    pendingEndingId = resolveStressEndingId(run);
+  } else if (run.day >= 25) {
+    pendingEndingId = 'office_buddha';
+  }
+
   run.daySummary = {
     day: run.day,
     grossSalary,
@@ -801,27 +942,28 @@ export function settleDay(run, rng = Math.random) {
     endingCash: run.cash,
     endingStress: run.stress,
     endingCompanyHealth: run.companyHealth,
+    pendingEndingId,
   };
-
-  if (run.companyHealth <= 0) {
-    finalizeGameOver(run, 'last_watchman', rng);
-    return;
-  }
-  if (run.stress >= 100) {
-    finalizeGameOver(run, resolveStressEndingId(run), rng);
-    return;
-  }
-  if (run.day >= 25) {
-    finalizeGameOver(run, 'office_buddha', rng);
-    return;
-  }
 
   run.phase = PHASES.DAY_SUMMARY;
 }
 
+export function confirmDaySummaryEnding(run, rng = Math.random) {
+  const endingId = run.daySummary?.pendingEndingId;
+  if (endingId) {
+    finalizeGameOver(run, endingId, rng);
+    return true;
+  }
+  return false;
+}
+
 export function proceedToNextDay(run, rng = Math.random) {
+  if (run.daySummary?.pendingEndingId) {
+    return confirmDaySummaryEnding(run, rng);
+  }
   run.day += 1;
   startMorningShop(run, rng);
+  return false;
 }
 
 export function computeRunBadges(run) {

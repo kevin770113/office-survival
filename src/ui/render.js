@@ -11,6 +11,7 @@ import {
   getNextPendingPayoutDay,
   getResignGambleChance,
   canTriggerResignGamble,
+  getGhostBlameSuccessChance,
   getEffectiveDailyExpense,
   getEffectiveBaseDailySalary,
   computeRunBadges,
@@ -28,17 +29,22 @@ function getTimeTheme(run) {
 }
 
 function renderActiveBuffsStrip(run) {
-  if (!run.dailyBoughtItems || run.dailyBoughtItems.length === 0) return '';
-  const pills = run.dailyBoughtItems.map((id) => {
-    const item = MORNING_ITEMS.find((i) => i.id === id);
-    if (!item) return '';
-    const isSpent =
-      (id === 'iced_americano' && run.slotIndex > 0) ||
-      (id === 'breakfast_milk_tea' && (run.dailyMilkTeaTriggered || run.slotIndex > 1));
-    return `<span class="buff-pill-live ${isSpent ? 'spent' : ''}">⚡ ${item.emoji} ${item.shortBuff}</span>`;
-  }).join('');
-
-  return `<div class="active-buffs-row">${pills}</div>`;
+  const pills = [];
+  if (run.dailyBoughtItems && run.dailyBoughtItems.length > 0) {
+    for (const id of run.dailyBoughtItems) {
+      const item = MORNING_ITEMS.find((i) => i.id === id);
+      if (!item) continue;
+      const isSpent =
+        (id === 'iced_americano' && run.slotIndex > 0) ||
+        (id === 'breakfast_milk_tea' && (run.dailyMilkTeaTriggered || run.slotIndex > 1));
+      pills.push(`<span class="buff-pill-live ${isSpent ? 'spent' : ''}">⚡ ${item.emoji} ${item.shortBuff}</span>`);
+    }
+  }
+  if (run.dailyFreeShield) {
+    pills.push(`<span class="buff-pill-live">⚡ 🛡️ 同事擋鍋護盾</span>`);
+  }
+  if (pills.length === 0) return '';
+  return `<div class="active-buffs-row">${pills.join('')}</div>`;
 }
 
 function renderTopHud(run, ui, sfxEnabled) {
@@ -221,18 +227,20 @@ function renderWorkSlot(run, ui, sfxEnabled) {
         <div class="choice-sub">高風險把黑鍋推回給主管！成功狂降壓，失敗扣薪 -$260</div>
       </button>`);
   }
-  if (run.cash <= 150) {
+  if (run.cash <= 150 && !run.dailyStoleTp) {
     condButtons.push(`
       <button class="choice-btn special" data-action="slot-choice" data-choice="cond_steal_tp">
-        <div class="choice-top"><span>🧻 儲藏室偷塞兩捲衛生紙回家</span><span class="tag-chip purple">現金≤$150 解鎖</span></div>
+        <div class="choice-top"><span>🧻 儲藏室偷塞兩捲衛生紙回家</span><span class="tag-chip purple">現金≤$150｜日限1次</span></div>
         <div class="choice-sub">折抵今晚生活費 $80，順便微幅降壓 -5%</div>
       </button>`);
   }
-  if (run.companyHealth <= 60) {
+  if (run.ghostBlameAvailableThisSlot && run.ghostBlameUsedCount < 2) {
+    const leftUses = 2 - run.ghostBlameUsedCount;
+    const pct = Math.round(getGhostBlameSuccessChance(run) * 100);
     condButtons.push(`
       <button class="choice-btn special" data-action="slot-choice" data-choice="cond_ghost_blame">
-        <div class="choice-top"><span>👻 把急件推給已離職前輩幽靈帳號</span><span class="tag-chip purple">公司崩壞期解鎖</span></div>
-        <div class="choice-sub">趁沒人發現爭取喘息空間，免費降壓 -14%</div>
+        <div class="choice-top"><span>👻 把急件推給離職前輩幽靈帳號</span><span class="tag-chip purple">剩 ${leftUses} 次｜勝率 ${pct}%</span></div>
+        <div class="choice-sub">成功降壓 -14%｜失敗被 IT 查帳抓包：扣薪 -$300、壓力 +20%</div>
       </button>`);
   }
 
@@ -315,20 +323,22 @@ function renderSlotResult(run, ui, sfxEnabled) {
        </div>`
     : '';
 
+  const isFatal = run.stress >= 100 || res.resultKind === 'resign_lose' || run.companyHealth <= 0;
+
   return `
     ${renderTopHud(run, ui, sfxEnabled)}
     <main class="main-stage" style="justify-content:center;">
       <div class="result-card tone-${res.tone}">
         <div class="slot-header" style="width:100%;">
-          <span>${res.slotTime} ${res.slotLabel} 結果</span>
-          <span>Day ${run.day}（${run.slotIndex + 1}/4）</span>
+          <span>${res.slotTime} ${res.slotLabel}</span>
+          <span>Day ${run.day}</span>
         </div>
         <div class="result-icon-big">${res.icon}</div>
         <h2 class="result-headline">${res.headline}</h2>
         <p class="result-narrative">${res.narrative}</p>
         ${deltasHtml ? `<div class="delta-pills">${deltasHtml}</div>` : ''}
         ${buffsHtml}
-        <button class="btn ${run.stress >= 100 ? 'btn-danger' : 'btn-primary'} btn-full" data-action="continue-after-result" style="margin-top:4px;">
+        <button class="btn ${isFatal ? 'btn-danger' : 'btn-primary'} btn-full" data-action="continue-after-result" style="margin-top:4px;">
           ${res.nextLabel}
         </button>
       </div>
@@ -337,6 +347,15 @@ function renderSlotResult(run, ui, sfxEnabled) {
 
 function renderDaySummary(run, ui, sfxEnabled) {
   const s = run.daySummary;
+  const hasEnding = Boolean(s.pendingEndingId);
+  const isBuddha = s.pendingEndingId === 'office_buddha';
+  const nextBtnClass = hasEnding ? (isBuddha ? 'btn-success' : 'btn-danger') : 'btn-primary';
+  const nextBtnText = isBuddha
+    ? '🧘 撐過 Day 25 功德圓滿！領取封神鑑定書'
+    : hasEnding
+      ? '💀 撐不住了！查看最終社畜結局鑑定書'
+      : `☀️ 睡醒繼續撐（進入 Day ${run.day + 1}）`;
+
   return `
     ${renderTopHud(run, ui, sfxEnabled)}
     <main class="main-stage">
@@ -363,7 +382,7 @@ function renderDaySummary(run, ui, sfxEnabled) {
             <div style="font-size:13px;line-height:1.45;">${s.eatDirtMeme}</div>
           </div>` : ''}
 
-        <button class="btn btn-primary btn-full" data-action="next-day">☀️ 睡醒繼續撐（進入 Day ${run.day + 1}）</button>
+        <button class="btn ${nextBtnClass} btn-full" data-action="next-day">${nextBtnText}</button>
       </div>
     </main>`;
 }
@@ -402,6 +421,7 @@ function renderGameOver(run, ui) {
 function renderModal(run) {
   if (run.phase === PHASES.DISASTER_NEWS && run.activeDisasterPopup) {
     const d = run.activeDisasterPopup;
+    const isCollapsed = run.companyHealth <= 0;
     return `
       <div class="modal-card">
         <div class="slot-header"><span>📢 老闆敗家實況速報</span><span class="tag-chip danger">公司健康度 -${d.healthDamage}%</span></div>
@@ -411,7 +431,9 @@ function renderModal(run) {
         <div class="summary-table">
           <div class="summary-line"><span>永久釘上展示櫃 Debuff</span><span class="neg">${d.debuffText}</span></div>
         </div>
-        <button class="btn btn-danger btn-full" data-action="dismiss-disaster">蛤？！我先忍住繼續上班</button>
+        <button class="btn btn-danger btn-full" data-action="dismiss-disaster">
+          ${isCollapsed ? '💀 公司財務歸零！查看倒閉結局' : '蛤？！我先忍住繼續上班'}
+        </button>
       </div>`;
   }
 

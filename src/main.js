@@ -143,10 +143,6 @@ async function handleAction(target) {
 
     case 'begin-workday': {
       const res = beginWorkday(ctx.run);
-      if (res.companyCollapsed) {
-        await onGameOverReached();
-        return;
-      }
       sfx.play(res.triggeredDisaster ? 'disaster' : 'tap');
       render();
       break;
@@ -200,13 +196,8 @@ async function handleAction(target) {
         showToast(res.reason);
         return;
       }
-      if (res.won) {
-        showToast('🔥 離職信逼宮成功！日薪 +$150、壓力 -35%！', true);
-        sfx.play('win');
-        render();
-      } else {
-        await onGameOverReached();
-      }
+      sfx.play(res.won ? 'win' : 'gameover');
+      render();
       break;
     }
 
@@ -231,19 +222,20 @@ async function handleAction(target) {
 
     case 'career-gamble':
       resolveCareerGamble(ctx.run, target.dataset.choice);
-      if (ctx.run.phase === PHASES.GAME_OVER) {
-        await onGameOverReached();
-        return;
-      }
-      sfx.play('coin');
+      sfx.play(ctx.run.lastResult?.tone === 'bad' ? 'stress' : 'win');
       render();
       break;
 
-    case 'next-day':
-      proceedToNextDay(ctx.run);
+    case 'next-day': {
+      const ended = proceedToNextDay(ctx.run);
+      if (ended || ctx.run.phase === PHASES.GAME_OVER) {
+        await onGameOverReached();
+        return;
+      }
       sfx.play('tap');
       render();
       break;
+    }
 
     case 'copy-share-text': {
       const txt = buildEndingShareText(ctx.run);
