@@ -6,16 +6,17 @@ export const PHASES = {
   MORNING_SHOP: 'MORNING_SHOP',
   DISASTER_NEWS: 'DISASTER_NEWS',
   WORK_SLOT: 'WORK_SLOT',
+  SLOT_RESULT: 'SLOT_RESULT',
   CAREER_GAMBLE: 'CAREER_GAMBLE',
   DAY_SUMMARY: 'DAY_SUMMARY',
   GAME_OVER: 'GAME_OVER',
 };
 
 export const TIME_SLOTS = [
-  { id: 'morning_meeting', time: '09:30', label: '早會修羅場' },
-  { id: 'late_morning', time: '11:30', label: '上午硬撐中' },
-  { id: 'afternoon', time: '14:30', label: '下午靈魂出竅' },
-  { id: 'clock_out', time: '17:55', label: '終極下班關頭' },
+  { id: 'morning_meeting', time: '09:30', label: '早會修羅場', theme: 'day' },
+  { id: 'late_morning', time: '11:30', label: '上午硬撐中', theme: 'day' },
+  { id: 'afternoon', time: '14:30', label: '下午靈魂出竅', theme: 'afternoon' },
+  { id: 'clock_out', time: '17:55', label: '終極下班關頭', theme: 'sunset' },
 ];
 
 export const BACKGROUNDS = [
@@ -112,6 +113,7 @@ export const MORNING_ITEMS = [
   {
     id: 'iced_americano',
     name: '超商冰美式',
+    shortBuff: '早會抗壓 -30%',
     emoji: '☕',
     price: 65,
     desc: '開局壓力 -15%，今日早會抗壓提升（早會壓力漲幅 -30%）',
@@ -119,6 +121,7 @@ export const MORNING_ITEMS = [
   {
     id: 'breakfast_milk_tea',
     name: '早餐店大冰奶',
+    shortBuff: '上午腸胃蓄力',
     emoji: '🧋',
     price: 35,
     desc: '開局壓力 -8%，暗藏 50% 機率上午觸發「腸胃警報（神級帶薪拉屎或開會翻車）」',
@@ -126,6 +129,7 @@ export const MORNING_ITEMS = [
   {
     id: 'privacy_film',
     name: '防窺螢幕貼',
+    shortBuff: '摸魚抓包減半',
     emoji: '🕶️',
     price: 120,
     desc: '今日所有摸魚被老闆抓包機率減半',
@@ -133,6 +137,7 @@ export const MORNING_ITEMS = [
   {
     id: 'vitamin_b',
     name: '高單位 B 群',
+    shortBuff: '認真減壓 -25%',
     emoji: '💊',
     price: 80,
     desc: '今日「認真上班」壓力漲幅 -25%',
@@ -183,10 +188,6 @@ export const LEGENDARY_GEARS = {
 
 export const LEGENDARY_GEAR_LIST = Object.values(LEGENDARY_GEARS);
 
-/**
- * 10 Boss Wasteful / Hellish Company Disasters
- * severity: 'normal' (-8 companyHealth) | 'major' (-15 companyHealth)
- */
 export const BOSS_DISASTERS = [
   {
     id: 'dis_fengshui_door',
@@ -300,161 +301,34 @@ export const BOSS_DISASTERS = [
   },
 ];
 
-/**
- * 24 Taiwan Workplace Events across the 4 time slots (zero profanity, peak sarcastic humor)
- */
 export const WORKPLACE_EVENTS = [
-  // 09:30 早會修羅場
-  {
-    id: 'ev_m1', slot: 'morning_meeting', tag: 'shout',
-    title: '早會精神喊話：公司就是你的家',
-    quote: '老闆拍桌：「別跟我談幾點下班，把公司當家的人，才配擁有無形資產空氣一份！」',
-    workStress: 16, slackStress: 8,
-  },
-  {
-    id: 'ev_m2', slot: 'morning_meeting', tag: 'pie',
-    title: '三小時無議程同步會議',
-    quote: '主管：「今天我們先開個會，討論明天開會要決定什麼時候開下週的會。」',
-    workStress: 15, slackStress: 7,
-  },
-  {
-    id: 'ev_m3', slot: 'morning_meeting', tag: 'pie',
-    title: 'PPT 字體大小政變',
-    quote: '老闆盯著簡報十秒：「這頁字體給我一種不夠『狼性』的感覺，全部重排！」',
-    workStress: 14, slackStress: 7,
-  },
-  {
-    id: 'ev_m4', slot: 'morning_meeting', tag: 'blame',
-    title: '雷同事搶先甩鍋秀',
-    quote: '甩鍋力學諾貝爾獎得主搶麥：「這個進度延遲，主要是因為某人沒主動提醒我。」',
-    workStress: 17, slackStress: 9,
-  },
-  {
-    id: 'ev_m5', slot: 'morning_meeting', tag: 'shout',
-    title: '早會突擊檢查打卡儀容',
-    quote: '主管：「你的黑眼圈太重了，會影響團隊正能量，記得微笑面對低薪。」',
-    workStress: 13, slackStress: 6,
-  },
-  {
-    id: 'ev_m6', slot: 'morning_meeting', tag: 'pie',
-    title: '空降顧問大談元宇宙願景',
-    quote: '顧問畫了三個圓圈：「只要打通底層邏輯賦能閉環，年底我們就超越矽谷！」',
-    workStress: 14, slackStress: 6,
-  },
+  { id: 'ev_m1', slot: 'morning_meeting', tag: 'shout', title: '早會精神喊話：公司就是你的家', quote: '老闆拍桌：「別跟我談幾點下班，把公司當家的人，才配擁有無形資產空氣一份！」', workStress: 16, slackStress: 8 },
+  { id: 'ev_m2', slot: 'morning_meeting', tag: 'pie', title: '三小時無議程同步會議', quote: '主管：「今天我們先開個會，討論明天開會要決定什麼時候開下週的會。」', workStress: 15, slackStress: 7 },
+  { id: 'ev_m3', slot: 'morning_meeting', tag: 'pie', title: 'PPT 字體大小政變', quote: '老闆盯著簡報十秒：「這頁字體給我一種不夠『狼性』的感覺，全部重排！」', workStress: 14, slackStress: 7 },
+  { id: 'ev_m4', slot: 'morning_meeting', tag: 'blame', title: '雷同事搶先甩鍋秀', quote: '甩鍋力學諾貝爾獎得主搶麥：「這個進度延遲，主要是因為某人沒主動提醒我。」', workStress: 17, slackStress: 9 },
+  { id: 'ev_m5', slot: 'morning_meeting', tag: 'shout', title: '早會突擊檢查打卡儀容', quote: '主管：「你的黑眼圈太重了，會影響團隊正能量，記得微笑面對低薪。」', workStress: 13, slackStress: 6 },
+  { id: 'ev_m6', slot: 'morning_meeting', tag: 'pie', title: '空降顧問大談元宇宙願景', quote: '顧問畫了三個圓圈：「只要打通底層邏輯賦能閉環，年底我們就超越矽谷！」', workStress: 14, slackStress: 6 },
 
-  // 11:30 上午硬撐中
-  {
-    id: 'ev_l1', slot: 'late_morning', tag: 'urgent',
-    title: '客戶傳來「五彩斑斕的黑」',
-    quote: '窗口訊息：「這個版本很棒，但我們想要低調奢華、極簡卻又充滿細節的感覺。」',
-    workStress: 16, slackStress: 8,
-  },
-  {
-    id: 'ev_l2', slot: 'late_morning', tag: 'blame',
-    title: '前輩留下來的祖傳地獄檔案',
-    quote: '打開資料夾看到：最終版_v2_真的最終_打死不改_2024_final_NEW.xlsx。',
-    workStress: 15, slackStress: 8,
-  },
-  {
-    id: 'ev_l3', slot: 'late_morning', tag: 'shout',
-    title: '樓上裝潢電鑽交響樂',
-    quote: '頭頂鑽地機精準對著你的天靈蓋開鑽，主管還在旁邊大喊要你專心聽他講話。',
-    workStress: 15, slackStress: 7,
-  },
-  {
-    id: 'ev_l4', slot: 'late_morning', tag: 'blame',
-    title: '午休前 5 分鐘被塞「小忙」',
-    quote: '同事笑咪咪：「這個超簡單啦，你順手幫我整理三千筆報表就好，不會花你兩分鐘！」',
-    workStress: 16, slackStress: 8,
-  },
-  {
-    id: 'ev_l5', slot: 'late_morning', tag: 'urgent',
-    title: '系統突然斷線檔案沒存',
-    quote: '看著轉圈圈的藍色游標，你深刻體會到什麼叫做「佛系人生，一切皆空」。',
-    workStress: 18, slackStress: 9,
-  },
-  {
-    id: 'ev_l6', slot: 'late_morning', tag: 'pie',
-    title: '公司團購強制湊單',
-    quote: '福委私訊：「老闆親戚賣的高價養生黑木耳露，一人認購兩箱支持一下喔！」',
-    workStress: 12, slackStress: 6,
-  },
+  { id: 'ev_l1', slot: 'late_morning', tag: 'urgent', title: '客戶傳來「五彩斑斕的黑」', quote: '窗口訊息：「這個版本很棒，但我們想要低調奢華、極簡卻又充滿細節的感覺。」', workStress: 16, slackStress: 8 },
+  { id: 'ev_l2', slot: 'late_morning', tag: 'blame', title: '前輩留下來的祖傳地獄檔案', quote: '打開資料夾看到：最終版_v2_真的最終_打死不改_2024_final_NEW.xlsx。', workStress: 15, slackStress: 8 },
+  { id: 'ev_l3', slot: 'late_morning', tag: 'shout', title: '樓上裝潢電鑽交響樂', quote: '頭頂鑽地機精準對著你的天靈蓋開鑽，主管還在旁邊大喊要你專心聽他講話。', workStress: 15, slackStress: 7 },
+  { id: 'ev_l4', slot: 'late_morning', tag: 'blame', title: '午休前 5 分鐘被塞「小忙」', quote: '同事笑咪咪：「這個超簡單啦，你順手幫我整理三千筆報表就好，不會花你兩分鐘！」', workStress: 16, slackStress: 8 },
+  { id: 'ev_l5', slot: 'late_morning', tag: 'urgent', title: '系統突然斷線檔案沒存', quote: '看著轉圈圈的藍色游標，你深刻體會到什麼叫做「佛系人生，一切皆空」。', workStress: 18, slackStress: 9 },
+  { id: 'ev_l6', slot: 'late_morning', tag: 'pie', title: '公司團購強制湊單', quote: '福委私訊：「老闆親戚賣的高價養生黑木耳露，一人認購兩箱支持一下喔！」', workStress: 12, slackStress: 6 },
 
-  // 14:30 下午靈魂出竅
-  {
-    id: 'ev_a1', slot: 'afternoon', tag: 'urgent',
-    title: '老闆看了一篇農場文決定轉型',
-    quote: '老闆丟連結：「我看別家都在做這個，你下午三點前幫我生一份完整商業計畫！」',
-    workStress: 17, slackStress: 9,
-  },
-  {
-    id: 'ev_a2', slot: 'afternoon', tag: 'shout',
-    title: '無預警下午茶心靈雞湯時間',
-    quote: '主管沒買飲料，改發每人一張印有「努力不一定成功，但不努力會被開除」的小卡。',
-    workStress: 14, slackStress: 7,
-  },
-  {
-    id: 'ev_a3', slot: 'afternoon', tag: 'blame',
-    title: '跨部門踢皮球大賽決賽',
-    quote: '對方回覆：「這不在我們 KPI 範圍內喔，已 CC 雙方主管請貴單位全權負責。」',
-    workStress: 16, slackStress: 8,
-  },
-  {
-    id: 'ev_a4', slot: 'afternoon', tag: 'urgent',
-    title: '冷氣出風口精準直吹後頸',
-    quote: '同事說好熱要調 20 度，你穿著羽絨衣在座位上懷疑人生。',
-    workStress: 12, slackStress: 6,
-  },
-  {
-    id: 'ev_a5', slot: 'afternoon', tag: 'pie',
-    title: '年度績效自評表突然提前交',
-    quote: '請用 800 字證明你在沒有資源、沒有預算的情況下，如何為公司創造奇蹟。',
-    workStress: 15, slackStress: 7,
-  },
-  {
-    id: 'ev_a6', slot: 'afternoon', tag: 'blame',
-    title: '印表機卡紙且墨水歸零',
-    quote: '所有人假裝沒看到紅色警示燈，把這場危機留給最後一個按列印的倒楣鬼。',
-    workStress: 13, slackStress: 6,
-  },
+  { id: 'ev_a1', slot: 'afternoon', tag: 'urgent', title: '老闆看了一篇農場文決定轉型', quote: '老闆丟連結：「我看別家都在做這個，你下午三點前幫我生一份完整商業計畫！」', workStress: 17, slackStress: 9 },
+  { id: 'ev_a2', slot: 'afternoon', tag: 'shout', title: '無預警下午茶心靈雞湯時間', quote: '主管沒買飲料，改發每人一張印有「努力不一定成功，但不努力會被開除」的小卡。', workStress: 14, slackStress: 7 },
+  { id: 'ev_a3', slot: 'afternoon', tag: 'blame', title: '跨部門踢皮球大賽決賽', quote: '對方回覆：「這不在我們 KPI 範圍內喔，已 CC 雙方主管請貴單位全權負責。」', workStress: 16, slackStress: 8 },
+  { id: 'ev_a4', slot: 'afternoon', tag: 'urgent', title: '冷氣出風口精準直吹後頸', quote: '同事說好熱要調 20 度，你穿著羽絨衣在座位上懷疑人生。', workStress: 12, slackStress: 6 },
+  { id: 'ev_a5', slot: 'afternoon', tag: 'pie', title: '年度績效自評表突然提前交', quote: '請用 800 字證明你在沒有資源、沒有預算的情況下，如何為公司創造奇蹟。', workStress: 15, slackStress: 7 },
+  { id: 'ev_a6', slot: 'afternoon', tag: 'blame', title: '印表機卡紙且墨水歸零', quote: '所有人假裝沒看到紅色警示燈，把這場危機留給最後一個按列印的倒楣鬼。', workStress: 13, slackStress: 6 },
 
-  // 17:55 終極下班關頭
-  {
-    id: 'ev_c1', slot: 'clock_out', tag: 'urgent',
-    title: '17:55 老闆突然站到你身後',
-    quote: '「大家先別急著走，剛剛我靈光一閃，我們花個十分鐘聊聊明年大方向！」',
-    workStress: 20, slackStress: 10,
-  },
-  {
-    id: 'ev_c2', slot: 'clock_out', tag: 'blame',
-    title: '17:58 收到「明天一早要」的急件',
-    quote: '對方備註：「不好意思這麼晚寄，如果不急的話今天下班前給我就可以了喔 ^_^」',
-    workStress: 19, slackStress: 9,
-  },
-  {
-    id: 'ev_c3', slot: 'clock_out', tag: 'pie',
-    title: '群組跳出「辛苦了」潛規則考驗',
-    quote: '主管 17:59 在大群發了一句「今天大家辛苦了」，沒人敢當第一個起身關電腦的勇者。',
-    workStress: 15, slackStress: 8,
-  },
-  {
-    id: 'ev_c4', slot: 'clock_out', tag: 'shout',
-    title: '加班沒錢但有免費隔夜便當',
-    quote: '老闆：「為了感謝大家付出，茶水間還有中午多訂的冷掉排骨便當可以吃喔！」',
-    workStress: 16, slackStress: 8,
-  },
-  {
-    id: 'ev_c5', slot: 'clock_out', tag: 'blame',
-    title: '同事把電腦關機才問你進度',
-    quote: '「啊對了，我等等有約要先閃，剩下收尾交給你囉，你最罩了！」',
-    workStress: 18, slackStress: 9,
-  },
-  {
-    id: 'ev_c6', slot: 'clock_out', tag: 'urgent',
-    title: '突襲版權與報表急改',
-    quote: '「客戶說剛才那個數字感覺不夠吉利，麻煩把 4 全部想辦法修飾掉，今晚要！」',
-    workStress: 17, slackStress: 9,
-  },
+  { id: 'ev_c1', slot: 'clock_out', tag: 'urgent', title: '17:55 老闆突然站到你身後', quote: '「大家先別急著走，剛剛我靈光一閃，我們花個十分鐘聊聊明年大方向！」', workStress: 20, slackStress: 10 },
+  { id: 'ev_c2', slot: 'clock_out', tag: 'blame', title: '17:58 收到「明天一早要」的急件', quote: '對方備註：「不好意思這麼晚寄，如果不急的話今天下班前給我就可以了喔 ^_^」', workStress: 19, slackStress: 9 },
+  { id: 'ev_c3', slot: 'clock_out', tag: 'pie', title: '群組跳出「辛苦了」潛規則考驗', quote: '主管 17:59 在大群發了一句「今天大家辛苦了」，沒人敢當第一個起身關電腦的勇者。', workStress: 15, slackStress: 8 },
+  { id: 'ev_c4', slot: 'clock_out', tag: 'shout', title: '加班沒錢但有免費隔夜便當', quote: '老闆：「為了感謝大家付出，茶水間還有中午多訂的冷掉排骨便當可以吃喔！」', workStress: 16, slackStress: 8 },
+  { id: 'ev_c5', slot: 'clock_out', tag: 'blame', title: '同事把電腦關機才問你進度', quote: '「啊對了，我等等有約要先閃，剩下收尾交給你囉，你最罩了！」', workStress: 18, slackStress: 9 },
+  { id: 'ev_c6', slot: 'clock_out', tag: 'urgent', title: '突襲版權與報表急改', quote: '「客戶說剛才那個數字感覺不夠吉利，麻煩把 4 全部想辦法修飾掉，今晚要！」', workStress: 17, slackStress: 9 },
 ];
 
 export const EAT_DIRT_MEMES = [

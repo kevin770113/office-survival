@@ -8,6 +8,7 @@ import {
   beginWorkday,
   dismissDisasterPopup,
   resolveSlotAction,
+  continueAfterSlotResult,
   usePaidRelief,
   executeResignGamble,
   buyPendingGear,
@@ -59,10 +60,10 @@ const ctx = {
   },
 };
 
-function showToast(msg) {
+function showToast(msg, isBuffFx = false) {
   if (!toastEl) return;
   const div = document.createElement('div');
-  div.className = 'toast-item';
+  div.className = `toast-item ${isBuffFx ? 'buff-fx' : ''}`;
   div.textContent = msg;
   toastEl.appendChild(div);
   setTimeout(() => div.remove(), 2400);
@@ -133,8 +134,8 @@ async function handleAction(target) {
         showToast(res.reason);
         sfx.play('stress');
       } else {
-        showToast(`已購買 ${res.item.emoji} ${res.item.name}`);
-        sfx.play('coin');
+        showToast(res.fxText, true);
+        sfx.play('win');
         render();
       }
       break;
@@ -163,12 +164,19 @@ async function handleAction(target) {
 
     case 'slot-choice': {
       const prevStress = ctx.run.stress;
-      resolveSlotAction(ctx.run, target.dataset.choice);
+      const { result } = resolveSlotAction(ctx.run, target.dataset.choice);
+      sfx.play(result.tone === 'bad' || ctx.run.stress > prevStress ? 'stress' : 'relief');
+      render();
+      break;
+    }
+
+    case 'continue-after-result': {
+      continueAfterSlotResult(ctx.run);
       if (ctx.run.phase === PHASES.GAME_OVER) {
         await onGameOverReached();
         return;
       }
-      sfx.play(ctx.run.stress > prevStress ? 'stress' : 'relief');
+      sfx.play('tap');
       render();
       break;
     }
@@ -179,7 +187,7 @@ async function handleAction(target) {
         showToast(res.reason);
         sfx.play('stress');
       } else {
-        showToast(res.msg);
+        showToast(res.fxText || res.msg, true);
         sfx.play('relief');
         render();
       }
@@ -193,7 +201,7 @@ async function handleAction(target) {
         return;
       }
       if (res.won) {
-        showToast('🔥 離職信逼宮成功！日薪 +$150、壓力 -35%！');
+        showToast('🔥 離職信逼宮成功！日薪 +$150、壓力 -35%！', true);
         sfx.play('win');
         render();
       } else {
@@ -208,7 +216,7 @@ async function handleAction(target) {
         showToast(res.reason);
         sfx.play('stress');
       } else {
-        showToast(`🎉 入手神裝：${res.gear.name}！`);
+        showToast(`🎉 入手神裝：${res.gear.name}！`, true);
         sfx.play('win');
         render();
       }
@@ -247,7 +255,6 @@ async function handleAction(target) {
     case 'download-share-card': {
       if (!ctx.ui.shareCardUrl) return;
       try {
-        // Try native mobile Web Share API with file first
         if (navigator.canShare && navigator.share) {
           const resp = await fetch(ctx.ui.shareCardUrl);
           const blob = await resp.blob();
@@ -258,7 +265,7 @@ async function handleAction(target) {
           }
         }
       } catch {
-        // Fall through to <a download>
+        // Fallback to <a download>
       }
       const a = document.createElement('a');
       a.href = ctx.ui.shareCardUrl;
@@ -281,11 +288,15 @@ function onClick(e) {
   handleAction(btn);
 }
 
-// Desktop keyboard shortcuts: 1-4 select choice buttons, M toggles mute
 window.addEventListener('keydown', (e) => {
   if (e.key === 'm' || e.key === 'M') {
     ctx.sfxEnabled = sfx.toggle();
     render();
+    return;
+  }
+  if (ctx.run && ctx.run.phase === PHASES.SLOT_RESULT && (e.key === 'Enter' || e.key === ' ')) {
+    const nextBtn = appEl.querySelector('[data-action="continue-after-result"]');
+    if (nextBtn) handleAction(nextBtn);
     return;
   }
   if (ctx.run && ctx.run.phase === PHASES.WORK_SLOT && !modalEl.classList.contains('open')) {

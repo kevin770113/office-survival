@@ -15,7 +15,31 @@ import {
   getEffectiveBaseDailySalary,
   computeRunBadges,
 } from '../engine/gameEngine.js';
-import { getEndingFallbackSvg } from './endingArt.js';
+import { renderProtagonistPortrait } from './endingArt.js';
+
+function getTimeTheme(run) {
+  if (!run || run.phase === PHASES.TITLE || run.phase === PHASES.DESTINY_DRAW) return 'day';
+  if (run.phase === PHASES.MORNING_SHOP) return 'morning';
+  if (run.phase === PHASES.DAY_SUMMARY || run.phase === PHASES.CAREER_GAMBLE) return 'night';
+  if (run.phase === PHASES.WORK_SLOT || run.phase === PHASES.SLOT_RESULT) {
+    return TIME_SLOTS[run.slotIndex]?.theme || 'day';
+  }
+  return 'day';
+}
+
+function renderActiveBuffsStrip(run) {
+  if (!run.dailyBoughtItems || run.dailyBoughtItems.length === 0) return '';
+  const pills = run.dailyBoughtItems.map((id) => {
+    const item = MORNING_ITEMS.find((i) => i.id === id);
+    if (!item) return '';
+    const isSpent =
+      (id === 'iced_americano' && run.slotIndex > 0) ||
+      (id === 'breakfast_milk_tea' && (run.dailyMilkTeaTriggered || run.slotIndex > 1));
+    return `<span class="buff-pill-live ${isSpent ? 'spent' : ''}">⚡ ${item.emoji} ${item.shortBuff}</span>`;
+  }).join('');
+
+  return `<div class="active-buffs-row">${pills}</div>`;
+}
 
 function renderTopHud(run, ui, sfxEnabled) {
   const stressColor = run.stress >= 80 ? '#EF4444' : run.stress >= 55 ? '#F59E0B' : '#22C55E';
@@ -68,6 +92,7 @@ function renderTopHud(run, ui, sfxEnabled) {
         </div>
         <button class="sfx-btn" data-action="toggle-sfx" aria-label="切換音效">${sfxEnabled ? '🔊' : '🔇'}</button>
       </div>
+      ${renderActiveBuffsStrip(run)}
       ${pendingHtml}
       <div class="company-wall">
         <div class="company-wall-top">
@@ -90,9 +115,11 @@ function renderTitle(meta) {
       <div class="brand-kicker">Kintovale Studio｜台灣職場生存 Roguelite</div>
       <h1 class="hero-title">台灣社畜求生模擬器</h1>
       <p class="hero-sub">開局命運三連抽 × 老闆敗家實況牆 × 離職信反殺賭局<br>看看你在這家一路崩壞的爛公司能活到第幾天！</p>
-      <div class="hero-art-box">${getEndingFallbackSvg('title')}</div>
+      <div class="hero-art-box">
+        <img src="./assets/endings/meeting_madness.webp" alt="台灣社畜求生模擬器主視覺" />
+      </div>
       <div style="font-size:12.5px;font-weight:800;color:#7C6656;">
-        最高存活紀錄：${meta.bestDay} 天｜已收集結局：${unlockedCount} / ${totalEndings}
+        最高存活紀錄：${meta.bestDay} 天｜已收集結局圖鑑：${unlockedCount} / ${totalEndings}
       </div>
       <div style="width:100%;max-width:290px;display:flex;flex-direction:column;gap:10px;">
         <button class="btn btn-primary btn-full" data-action="start-run">🎲 抽命運開局（3 秒上工）</button>
@@ -143,11 +170,11 @@ function renderMorningShop(run, ui, sfxEnabled) {
     return `
       <div class="shop-row ${bought ? 'bought' : ''}">
         <div style="flex:1;">
-          <div style="font-weight:900;font-size:14px;">${item.emoji} ${item.name}</div>
+          <div style="font-weight:900;font-size:14px;">${item.emoji} ${item.name} ${bought ? '<span class="tag-chip" style="background:#DCFCE7;color:#166534;">⚡ 生效中</span>' : ''}</div>
           <div style="font-size:12px;color:#7C6656;margin-top:2px;">${item.desc}</div>
         </div>
         <button class="btn btn-sm ${bought ? 'btn-success' : 'btn-primary'}" data-action="buy-morning" data-item="${item.id}" ${bought || run.cash < item.price ? 'disabled' : ''}>
-          ${bought ? '已買' : `$${item.price}`}
+          ${bought ? '已裝備' : `$${item.price}`}
         </button>
       </div>`;
   }).join('');
@@ -159,8 +186,8 @@ function renderMorningShop(run, ui, sfxEnabled) {
         <span>${run.dailyEnv.emoji} 今日大環境：<strong>${run.dailyEnv.name}</strong></span>
       </div>
       <div class="panel-card">
-        <div class="slot-header"><span>⏰ 08:30 上班前</span><span>巷口超商補給</span></div>
-        <p style="margin:0;font-size:12.5px;color:#7C6656;">${run.dailyEnv.desc}（這裡只賣單日消耗品；長期神裝只能靠上班逛網拍刷出）</p>
+        <div class="slot-header"><span>🌅 08:30 上班前</span><span>巷口超商補給</span></div>
+        <p style="margin:0;font-size:12.5px;color:#7C6656;">${run.dailyEnv.desc}（買完會立刻亮起發光 Buff 標籤！）</p>
         <div class="shop-grid">${itemsHtml}</div>
         <button class="btn btn-primary btn-full" data-action="begin-workday" style="margin-top:4px;">🏃 打卡進公司（開始今日 4 時段）</button>
       </div>
@@ -186,7 +213,6 @@ function renderWorkSlot(run, ui, sfxEnabled) {
       </button>`;
   }).join('');
 
-  // Dynamic conditional options
   const condButtons = [];
   if (run.stress >= 70) {
     condButtons.push(`
@@ -210,7 +236,6 @@ function renderWorkSlot(run, ui, sfxEnabled) {
       </button>`);
   }
 
-  // Resignation Letter Gamble button (Spec #3)
   let resignBtnHtml = '';
   if (run.resignGambleWon) {
     resignBtnHtml = `
@@ -235,11 +260,14 @@ function renderWorkSlot(run, ui, sfxEnabled) {
         <span>${slot.time} ${slot.label}（${run.slotIndex + 1}/4）</span>
       </div>
 
-      ${run.lastSlotLog ? `<div class="log-box">${run.lastSlotLog}</div>` : ''}
-
       <div class="panel-card">
-        <div class="slot-header"><span>📌 職場突發事件</span><span>${run.trait?.emoji} ${run.trait?.name}</span></div>
-        <h2 class="event-title">${ev.title}</h2>
+        <div class="event-top-flex">
+          <div class="portrait-frame">${renderProtagonistPortrait(run.stress)}</div>
+          <div style="flex:1;min-width:0;">
+            <div class="slot-header"><span>📌 職場事件</span><span>${run.trait?.emoji} ${run.trait?.name}</span></div>
+            <h2 class="event-title" style="margin-top:3px;">${ev.title}</h2>
+          </div>
+        </div>
         <div class="event-quote">${ev.quote}</div>
       </div>
 
@@ -267,6 +295,41 @@ function renderWorkSlot(run, ui, sfxEnabled) {
         <button class="relief-btn" data-action="paid-relief" data-kind="impulse_shop" ${run.cash < 350 ? 'disabled' : ''}>
           <span>🛍️ 網購發洩 (-$350)</span>
           <small style="color:#15803D;">壓力 -35%（不佔回合）</small>
+        </button>
+      </div>
+    </main>`;
+}
+
+function renderSlotResult(run, ui, sfxEnabled) {
+  const res = run.lastResult;
+  if (!res) return renderWorkSlot(run, ui, sfxEnabled);
+
+  const deltasHtml = res.deltas
+    .map((d) => `<span class="delta-pill ${d.kind}">${d.text}</span>`)
+    .join('');
+
+  const buffsHtml = res.triggeredBuffs.length > 0
+    ? `<div class="buff-trigger-box">
+         <div class="buff-trigger-title">⚡ BUFF / 詞條發威特效！</div>
+         ${res.triggeredBuffs.map((b) => `<div class="buff-trigger-line">• ${b}</div>`).join('')}
+       </div>`
+    : '';
+
+  return `
+    ${renderTopHud(run, ui, sfxEnabled)}
+    <main class="main-stage" style="justify-content:center;">
+      <div class="result-card tone-${res.tone}">
+        <div class="slot-header" style="width:100%;">
+          <span>${res.slotTime} ${res.slotLabel} 結果</span>
+          <span>Day ${run.day}（${run.slotIndex + 1}/4）</span>
+        </div>
+        <div class="result-icon-big">${res.icon}</div>
+        <h2 class="result-headline">${res.headline}</h2>
+        <p class="result-narrative">${res.narrative}</p>
+        ${deltasHtml ? `<div class="delta-pills">${deltasHtml}</div>` : ''}
+        ${buffsHtml}
+        <button class="btn ${run.stress >= 100 ? 'btn-danger' : 'btn-primary'} btn-full" data-action="continue-after-result" style="margin-top:4px;">
+          ${res.nextLabel}
         </button>
       </div>
     </main>`;
@@ -394,6 +457,7 @@ function renderModal(run) {
 
 export function renderApp(appEl, modalEl, ctx) {
   const { run, meta, ui, sfxEnabled } = ctx;
+  appEl.dataset.timeTheme = getTimeTheme(run);
 
   if (!run || run.phase === PHASES.TITLE) {
     appEl.innerHTML = renderTitle(meta);
@@ -401,6 +465,8 @@ export function renderApp(appEl, modalEl, ctx) {
     appEl.innerHTML = renderDestinyDraw(run);
   } else if (run.phase === PHASES.MORNING_SHOP) {
     appEl.innerHTML = renderMorningShop(run, ui, sfxEnabled);
+  } else if (run.phase === PHASES.SLOT_RESULT) {
+    appEl.innerHTML = renderSlotResult(run, ui, sfxEnabled);
   } else if (run.phase === PHASES.DAY_SUMMARY) {
     appEl.innerHTML = renderDaySummary(run, ui, sfxEnabled);
   } else if (run.phase === PHASES.GAME_OVER) {

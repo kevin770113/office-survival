@@ -1,5 +1,5 @@
 :root {
-  --bg-page: #EFE6DA;
+  --bg-page: #E8DFD3;
   --bg-shell: #FFF9F2;
   --card-bg: #FFFFFF;
   --ink: #4A3728;
@@ -17,7 +17,7 @@
   --purple-soft: #F3E8FF;
   --radius-card: 16px;
   --radius-pill: 9999px;
-  --shadow-comic: 0 3px 0 rgba(74, 55, 40, 0.18);
+  --shadow-comic: 0 3px 0 rgba(74, 55, 40, 0.2);
   --font-main: 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, -apple-system, sans-serif;
 }
 
@@ -56,12 +56,15 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* ---------- 5-Stage Time-of-Day Ambient Lighting ---------- */
 .app-shell {
   width: 100%;
   max-width: 480px;
   height: 100dvh;
   margin: 0 auto;
-  background: var(--bg-shell);
+  background-color: var(--bg-shell);
+  background-image: radial-gradient(rgba(74, 55, 40, 0.045) 1px, transparent 1px);
+  background-size: 16px 16px;
   display: flex;
   flex-direction: column;
   position: relative;
@@ -69,6 +72,23 @@ button:disabled {
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   box-shadow: 0 0 28px rgba(74, 55, 40, 0.16);
+  transition: background-color 0.4s ease;
+}
+
+.app-shell[data-time-theme="morning"] {
+  background-color: #FFFBEB;
+}
+.app-shell[data-time-theme="day"] {
+  background-color: #FFF9F2;
+}
+.app-shell[data-time-theme="afternoon"] {
+  background-color: #FEF3E2;
+}
+.app-shell[data-time-theme="sunset"] {
+  background-color: #FFEDD5;
+}
+.app-shell[data-time-theme="night"] {
+  background-color: #EEF2FF;
 }
 
 .boot-loading {
@@ -95,7 +115,7 @@ button:disabled {
 
 .btn:active:not(:disabled) {
   transform: translateY(2px);
-  box-shadow: 0 1px 0 rgba(74, 55, 40, 0.18);
+  box-shadow: 0 1px 0 rgba(74, 55, 40, 0.2);
 }
 
 .btn-primary { background: var(--gold); color: var(--ink); }
@@ -109,12 +129,13 @@ button:disabled {
 /* ---------- Top Company Collapse Wall + HUD ---------- */
 .top-zone {
   flex-shrink: 0;
-  background: #FFFFFF;
+  background: rgba(255, 255, 255, 0.96);
   border-bottom: 2.5px solid var(--ink);
   padding: 6px 10px 8px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+  z-index: 5;
 }
 
 .hud-row {
@@ -180,7 +201,7 @@ button:disabled {
 .bar-fill {
   height: 100%;
   border-radius: var(--radius-pill);
-  transition: width 0.25s ease, background-color 0.25s ease;
+  transition: width 0.28s ease, background-color 0.25s ease;
 }
 
 .sfx-btn {
@@ -194,6 +215,40 @@ button:disabled {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+/* ---------- Active Morning Buff Glowing Strip ---------- */
+.active-buffs-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.buff-pill-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 900;
+  background: linear-gradient(90deg, #FEF3C7 0%, #FDE68A 50%, #FEF3C7 100%);
+  background-size: 200% 100%;
+  border: 1.8px solid #D97706;
+  color: #78350F;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.38);
+  animation: buffShimmer 2.8s linear infinite;
+}
+
+.buff-pill-live.spent {
+  opacity: 0.45;
+  animation: none;
+  box-shadow: none;
+  background: #F3F4F6;
+  border-color: #CBD5E1;
+  color: #64748B;
+  text-decoration: line-through;
 }
 
 .pending-salary-pill {
@@ -320,16 +375,16 @@ button:disabled {
 }
 
 .hero-art-box {
-  width: 170px;
-  height: 170px;
-  border-radius: 20px;
-  border: 3px solid var(--ink);
+  width: 196px;
+  height: 196px;
+  border-radius: 22px;
+  border: 3.5px solid var(--ink);
   overflow: hidden;
   background: #FFFDF9;
-  box-shadow: var(--shadow-comic);
+  box-shadow: 0 6px 0 rgba(74, 55, 40, 0.22);
 }
 
-.hero-art-box img, .hero-art-box svg {
+.hero-art-box img {
   width: 100%;
   height: 100%;
   display: block;
@@ -363,25 +418,11 @@ button:disabled {
   font-weight: 800;
 }
 
-.destiny-step {
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--ink-muted);
-}
+.destiny-step { font-size: 11px; font-weight: 800; color: var(--ink-muted); }
+.destiny-name { font-size: 16px; font-weight: 900; margin: 2px 0; }
+.destiny-desc { font-size: 12.5px; color: var(--ink-muted); line-height: 1.4; }
 
-.destiny-name {
-  font-size: 16px;
-  font-weight: 900;
-  margin: 2px 0;
-}
-
-.destiny-desc {
-  font-size: 12.5px;
-  color: var(--ink-muted);
-  line-height: 1.4;
-}
-
-/* ---------- Event & Shop Cards ---------- */
+/* ---------- Event Card + Dynamic Portrait ---------- */
 .panel-card {
   background: var(--card-bg);
   border: 2.5px solid var(--ink);
@@ -391,6 +432,32 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.event-top-flex {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.portrait-frame {
+  width: 66px;
+  height: 66px;
+  border-radius: 16px;
+  border: 2.5px solid var(--ink);
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 2px 0 rgba(74, 55, 40, 0.18);
+}
+
+.portrait-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.portrait-panic .soul-float {
+  animation: soulRise 2s ease-in-out infinite;
 }
 
 .env-banner {
@@ -417,7 +484,7 @@ button:disabled {
 
 .event-title {
   margin: 0;
-  font-size: 18px;
+  font-size: 17.5px;
   font-weight: 900;
   line-height: 1.3;
 }
@@ -432,16 +499,97 @@ button:disabled {
   line-height: 1.5;
 }
 
-.log-box {
-  background: #F8FAFC;
-  border: 2px solid #CBD5E1;
-  border-radius: 12px;
-  padding: 8px 10px;
-  font-size: 12.5px;
-  font-weight: 700;
-  line-height: 1.45;
+/* ---------- Dedicated Slot Result Feedback Card ---------- */
+.result-card {
+  background: #FFFFFF;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  padding: 18px 16px;
+  box-shadow: 0 6px 0 rgba(74, 55, 40, 0.22);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  animation: popIn 0.22s ease;
 }
 
+.result-card.tone-bad {
+  border-color: #DC2626;
+  background: linear-gradient(180deg, #FEF2F2 0%, #FFFFFF 45%);
+  animation: comicShake 0.36s ease;
+}
+
+.result-card.tone-good {
+  border-color: #16A34A;
+  background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 45%);
+}
+
+.result-icon-big {
+  font-size: 52px;
+  line-height: 1;
+}
+
+.result-headline {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.result-narrative {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  line-height: 1.55;
+}
+
+.delta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.delta-pill {
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 13.5px;
+  font-weight: 900;
+  border: 2px solid var(--ink);
+}
+
+.delta-pill.good { background: #DCFCE7; color: #166534; border-color: #16A34A; }
+.delta-pill.bad { background: #FEE2E2; color: #991B1B; border-color: #DC2626; }
+.delta-pill.neutral { background: #F1F5F9; color: var(--ink); border-color: #94A3B8; }
+
+.buff-trigger-box {
+  width: 100%;
+  background: linear-gradient(135deg, #FFFBEB 0%, #FEF3C7 100%);
+  border: 2px solid #F59E0B;
+  border-radius: 14px;
+  padding: 9px 12px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.25);
+}
+
+.buff-trigger-title {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #B45309;
+}
+
+.buff-trigger-line {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+/* ---------- Choices ---------- */
 .choice-list {
   display: flex;
   flex-direction: column;
@@ -504,7 +652,6 @@ button:disabled {
 .tag-chip.danger { background: var(--danger-soft); color: #991B1B; }
 .tag-chip.purple { background: var(--purple-soft); color: #6B21A8; }
 
-/* Quick Relief Dock */
 .quick-relief-bar {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -525,11 +672,7 @@ button:disabled {
 }
 
 /* ---------- Shop Items ---------- */
-.shop-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
+.shop-grid { display: flex; flex-direction: column; gap: 8px; }
 
 .shop-row {
   background: #FFFFFF;
@@ -544,7 +687,8 @@ button:disabled {
 
 .shop-row.bought {
   background: #F0FDF4;
-  border-color: #86EFAC;
+  border-color: #22C55E;
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2);
 }
 
 /* ---------- Summary & Ending ---------- */
@@ -559,12 +703,7 @@ button:disabled {
   font-size: 13.5px;
 }
 
-.summary-line {
-  display: flex;
-  justify-content: space-between;
-  font-weight: 700;
-}
-
+.summary-line { display: flex; justify-content: space-between; font-weight: 700; }
 .summary-line.total {
   border-top: 2px dashed var(--border-warm);
   padding-top: 8px;
@@ -607,7 +746,7 @@ button:disabled {
   text-align: center;
 }
 
-/* ---------- Modal & Toast ---------- */
+/* ---------- Modal & Toast & Floating FX ---------- */
 .modal-root {
   position: fixed;
   inset: 0;
@@ -643,7 +782,7 @@ button:disabled {
 
 .toast-root {
   position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 60px);
+  top: calc(env(safe-area-inset-top, 0px) + 58px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 60;
@@ -666,7 +805,32 @@ button:disabled {
   animation: popIn 0.18s ease;
 }
 
+.toast-item.buff-fx {
+  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+  color: #FFFFFF;
+  border: 2px solid var(--ink);
+  font-weight: 900;
+}
+
 @keyframes popIn {
-  0% { opacity: 0; transform: scale(0.95); }
+  0% { opacity: 0; transform: scale(0.94); }
   100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes comicShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+@keyframes buffShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+@keyframes soulRise {
+  0%, 100% { transform: translateY(0px); opacity: 0.7; }
+  50% { transform: translateY(-4px); opacity: 1; }
 }
